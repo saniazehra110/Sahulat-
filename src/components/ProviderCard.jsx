@@ -1,8 +1,11 @@
+import { useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
-import { BadgeCheck, MapPin, Star } from 'lucide-react';
+import { MapPin, Star, UserRound } from 'lucide-react';
 
-export default function ProviderCard({ provider, index = 0, onSelect }) {
+export default function ProviderCard({ provider, index = 0 }) {
   const shouldReduceMotion = useReducedMotion();
+  const [profileOpen, setProfileOpen] = useState(false);
+  const profileId = `demo-profile-${provider.id}`;
 
   return (
     <motion.article
@@ -32,10 +35,10 @@ export default function ProviderCard({ provider, index = 0, onSelect }) {
           <div className="min-w-0 flex-1 space-y-1.5">
             <div className="flex items-center gap-1.5">
               <h3 className="truncate text-base font-semibold text-white">{provider.name}</h3>
-              <BadgeCheck className="h-4 w-4 shrink-0 text-emerald-300" aria-label="Verified specialist" />
+              <UserRound className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
             </div>
             <p className="text-xs leading-5 text-slate-400">{provider.specialty}</p>
-            <p className="text-[11px] font-medium text-emerald-300">{provider.verificationBadge}</p>
+            <p className="text-[11px] font-medium text-emerald-300">Demo badge · {provider.verificationBadge}</p>
           </div>
         </div>
 
@@ -51,7 +54,7 @@ export default function ProviderCard({ provider, index = 0, onSelect }) {
       <div className="mt-5 space-y-4 border-t border-white/[0.08] pt-4">
         <div className="grid grid-cols-3 gap-2 text-center">
           <div className="rounded-xl bg-white/[0.035] px-2 py-2.5">
-            <p className="text-[10px] text-slate-500">Rating</p>
+            <p className="text-[10px] text-slate-500">Sample rating</p>
             <p className="mt-1 inline-flex items-center justify-center gap-1 text-xs font-semibold text-white">
               <Star className="h-3 w-3 fill-amber-300 text-amber-300" aria-hidden="true" />
               {provider.rating.toFixed(1)}
@@ -62,7 +65,7 @@ export default function ProviderCard({ provider, index = 0, onSelect }) {
             <p className="mt-1 text-xs font-semibold tabular-nums text-white">{provider.completedJobsDemo}+</p>
           </div>
           <div className="rounded-xl bg-white/[0.035] px-2 py-2.5">
-            <p className="text-[10px] text-slate-500">From</p>
+            <p className="text-[10px] text-slate-500">Sample price</p>
             <p className="mt-1 text-xs font-semibold tabular-nums text-emerald-300">
               PKR {provider.startingPricePKR.toLocaleString('en-PK')}
             </p>
@@ -70,11 +73,26 @@ export default function ProviderCard({ provider, index = 0, onSelect }) {
         </div>
         <button
           type="button"
-          onClick={() => onSelect?.(provider)}
+          aria-expanded={profileOpen}
+          aria-controls={profileId}
+          onClick={() => setProfileOpen((open) => !open)}
           className="min-h-10 w-full rounded-full border border-white/10 text-xs font-semibold text-slate-200 transition hover:border-emerald-300/30 hover:bg-emerald-400/[0.07] hover:text-emerald-200"
         >
-          View professional
+          {profileOpen ? 'Hide demo profile' : 'View demo profile'}
         </button>
+        {profileOpen && (
+          <div
+            id={profileId}
+            role="region"
+            aria-label={`${provider.name} demo profile`}
+            className="rounded-xl border border-emerald-300/15 bg-emerald-300/[0.04] p-3 text-xs leading-5"
+          >
+            <p className="font-semibold text-emerald-200">Demo profile · Not a real provider</p>
+            <p className="mt-1 text-slate-400">
+              This example is not a real or verified Sahulat account. Experience shown: {provider.experienceYears} years (sample).
+            </p>
+          </div>
+        )}
       </div>
     </motion.article>
   );

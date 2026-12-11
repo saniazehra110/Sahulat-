@@ -239,9 +239,14 @@ export default function AccountSessionPage() {
                   </span>
                 </div>
                 <p className="text-xs text-slate-600 leading-relaxed">
-                  Verification document uploads and provider tools are planned for upcoming stages.
-                  Private CNIC and certificate files are always kept restricted to authorized reviewers.
+                  Submit CNIC front and back documents for private administrator review.
                 </p>
+                <Link
+                  to="/provider/verification"
+                  className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-emerald-600 px-4 text-sm font-bold text-white"
+                >
+                  Manage CNIC documents
+                </Link>
               </motion.div>
             )}
 

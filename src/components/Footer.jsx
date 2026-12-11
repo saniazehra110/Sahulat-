@@ -1,6 +1,5 @@
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { Clock, Mail, MapPin, Phone } from 'lucide-react';
-import { useToast } from '../context/ToastContext.jsx';
 import { PAKISTANI_CITIES } from '../data/mockMarketplace.js';
 import BrandMark from './BrandMark.jsx';
 
@@ -14,21 +13,14 @@ const EXPLORE_LINKS = [
 ];
 
 export default function Footer() {
-  const { showToast } = useToast();
+  const location = useLocation();
 
   const handleAnchorJump = (event, href) => {
+    if (location.pathname !== '/') return;
     const target = document.getElementById(href.slice(1));
     if (!target) return;
     event.preventDefault();
     target.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  };
-
-  const handleSupportNote = () => {
-    showToast({
-      title: 'Sahulat Support · Demo preview',
-      description: 'Email support@sahulat.pk or call +92 21 111 724 852, 8 AM–10 PM PKT.',
-      variant: 'info',
-    });
   };
 
   return (
@@ -44,8 +36,8 @@ export default function Footer() {
               professionals, compare upfront PKR rates and book with confidence.
             </p>
             <p className="max-w-sm rounded-2xl border border-white/[0.08] bg-white/[0.025] p-4 text-xs leading-6 text-slate-500">
-              Sahulat homepage services, profiles and statistics are sample data for this local
-              frontend preview.
+              Provider profiles, ratings, reviews, job counts and profile prices are demo examples,
+              not real providers or live marketplace data. Service listings come from the backend.
             </p>
           </div>
 
@@ -54,13 +46,13 @@ export default function Footer() {
             <ul className="space-y-3">
               {EXPLORE_LINKS.map((link) => (
                 <li key={link.href}>
-                  <a
-                    href={link.href}
+                  <Link
+                    to={location.pathname === '/' ? link.href : `/${link.href}`}
                     onClick={(event) => handleAnchorJump(event, link.href)}
                     className="text-sm text-slate-400 transition hover:text-emerald-300"
                   >
                     {link.label}
-                  </a>
+                  </Link>
                 </li>
               ))}
             </ul>
@@ -85,14 +77,14 @@ export default function Footer() {
                 <Clock className="h-4 w-4 shrink-0 text-emerald-400" aria-hidden="true" />
                 Mon–Sun · 8 AM–10 PM PKT
               </p>
-              <button type="button" onClick={handleSupportNote} className="flex items-center gap-2.5 text-left transition hover:text-emerald-300">
+              <a href="mailto:support@sahulat.pk" className="flex items-center gap-2.5 text-left transition hover:text-emerald-300">
                 <Mail className="h-4 w-4 shrink-0 text-emerald-400" aria-hidden="true" />
                 support@sahulat.pk
-              </button>
-              <button type="button" onClick={handleSupportNote} className="flex items-center gap-2.5 text-left transition hover:text-emerald-300">
+              </a>
+              <a href="tel:+9221111724852" className="flex items-center gap-2.5 text-left transition hover:text-emerald-300">
                 <Phone className="h-4 w-4 shrink-0 text-emerald-400" aria-hidden="true" />
                 +92 21 111 724 852
-              </button>
+              </a>
             </div>
             <div className="flex flex-wrap gap-2 pt-1">
               <Link to="/login" className="rounded-full border border-white/10 px-4 py-2 text-xs font-semibold text-slate-200 transition hover:bg-white/[0.06]">

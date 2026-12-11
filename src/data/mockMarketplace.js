@@ -384,6 +384,6 @@ export const FAQ_ITEMS = [
     id: 'faq-5',
     question: 'Is this homepage connected to live bookings right now?',
     answer:
-      'This frontend preview renders realistic sample PKR services, verified provider profiles, and illustrative marketplace statistics locally so you can explore the complete interface offline.',
+      'Service categories and listings come from the backend. Provider profiles, reviews, and marketplace metrics on this homepage are fictional demo content, not real providers, bookings, or live platform statistics.',
   },
 ];

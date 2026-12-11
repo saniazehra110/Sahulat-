@@ -1,11 +1,14 @@
 import axios from 'axios';
 
-const defaultApiUrl =
+const localHostname =
   typeof window !== 'undefined' &&
-  window.location.hostname !== 'localhost' &&
-  window.location.hostname !== '127.0.0.1'
-    ? '/api'
-    : 'http://localhost:5000/api';
+  ['localhost', '127.0.0.1'].includes(window.location.hostname)
+    ? window.location.hostname
+    : null;
+
+const defaultApiUrl = localHostname
+  ? `http://${localHostname}:5000/api`
+  : '/api';
 
 export const API_BASE_URL = import.meta.env.VITE_API_URL || defaultApiUrl;
 
@@ -21,7 +24,6 @@ export const api = axios.create({
   baseURL: API_BASE_URL,
   withCredentials: true,
   headers: {
-    'Content-Type': 'application/json',
     'X-Requested-With': 'SahulatWeb',
   },
 });
@@ -86,7 +88,6 @@ api.interceptors.response.use(
       }
       authHooks.onAuthFailure();
     }
-
     return Promise.reject(error);
   }
 );

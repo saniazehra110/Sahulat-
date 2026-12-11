@@ -8,15 +8,10 @@ import {
   Banknote,
   Check,
   CheckCircle2,
-  Hammer,
   MapPin,
-  Paintbrush,
   RotateCcw,
   Search,
-  Settings,
   ShieldCheck,
-  Snowflake,
-  Sparkles,
   Star,
   Wrench,
   Zap,
@@ -25,30 +20,16 @@ import FaqAccordion from '../components/FaqAccordion.jsx';
 import HeroTrackingShowcase from '../components/HeroTrackingShowcase.jsx';
 import MainLayout from '../components/MainLayout.jsx';
 import ProviderCard from '../components/ProviderCard.jsx';
-import ServiceCard from '../components/ServiceCard.jsx';
-import { useToast } from '../context/ToastContext.jsx';
+import CatalogServiceCard from '../components/CatalogServiceCard.jsx';
+import { api } from '../lib/api.js';
 import {
   FAQ_ITEMS,
-  FEATURED_SERVICES,
   HOW_IT_WORKS_STEPS,
-  PAKISTANI_CITIES,
   PLATFORM_STATS,
-  SERVICE_CATEGORIES,
   TESTIMONIALS,
   VERIFIED_PROVIDERS,
   WHY_CHOOSE_PILLARS,
 } from '../data/mockMarketplace.js';
-
-const CATEGORY_ICONS = {
-  Snowflake,
-  Zap,
-  Wrench,
-  Sparkles,
-  Hammer,
-  Paintbrush,
-  Settings,
-  ShieldCheck,
-};
 
 const PILLAR_ICONS = { ShieldCheck, Banknote, Award, MapPin };
 const EYEBROW = 'text-[11px] font-semibold uppercase tracking-[0.2em] text-emerald-300';
@@ -58,11 +39,57 @@ const CONTAINER = 'mx-auto max-w-7xl px-4 sm:px-6 lg:px-8';
 
 export default function HomePage() {
   const shouldReduceMotion = useReducedMotion();
-  const { showToast } = useToast();
   const location = useLocation();
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCity, setSelectedCity] = useState('');
   const [activeCategory, setActiveCategory] = useState('all');
+  const [verifiedProviderCount, setVerifiedProviderCount] = useState(null);
+  const [catalogCategories, setCatalogCategories] = useState([]);
+  const [catalogServices, setCatalogServices] = useState([]);
+  const [catalogLoading, setCatalogLoading] = useState(true);
+  const [catalogError, setCatalogError] = useState('');
+
+  useEffect(() => {
+    let mounted = true;
+    api
+      .get('/providers/verified-summary')
+      .then((response) => {
+        if (!mounted) return;
+        const count = response.data?.verifiedProviderCount;
+        setVerifiedProviderCount(
+          Number.isInteger(count) && count >= 0 ? count : null
+        );
+      })
+      .catch(() => {
+        if (mounted) setVerifiedProviderCount(null);
+      });
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    let mounted = true;
+    Promise.all([api.get('/categories'), api.get('/services')])
+      .then(([categoryResponse, serviceResponse]) => {
+        if (!mounted) return;
+        setCatalogCategories(
+          Array.isArray(categoryResponse.data?.categories) ? categoryResponse.data.categories : []
+        );
+        setCatalogServices(
+          Array.isArray(serviceResponse.data?.services) ? serviceResponse.data.services : []
+        );
+      })
+      .catch(() => {
+        if (mounted) setCatalogError('Live service listings are temporarily unavailable.');
+      })
+      .finally(() => {
+        if (mounted) setCatalogLoading(false);
+      });
+    return () => {
+      mounted = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (!location.hash) return;
@@ -75,24 +102,31 @@ export default function HomePage() {
 
   useEffect(() => {
     const categoryFromUrl = new URLSearchParams(location.search).get('category');
-    const isValidCategory = SERVICE_CATEGORIES.some((category) => category.id === categoryFromUrl);
+    const isValidCategory = catalogCategories.some(
+      (category) => category.categoryId === categoryFromUrl
+    );
     setActiveCategory(isValidCategory ? categoryFromUrl : 'all');
-  }, [location.search]);
+  }, [catalogCategories, location.search]);
 
   const filteredServices = useMemo(() => {
     const query = searchTerm.trim().toLowerCase();
-    return FEATURED_SERVICES.filter((service) => {
+    return catalogServices.filter((service) => {
       const matchesCategory = activeCategory === 'all' || service.categoryId === activeCategory;
-      const matchesCity = !selectedCity || service.cities.includes(selectedCity);
+      const matchesCity = !selectedCity || service.city === selectedCity;
       const matchesQuery =
         !query ||
         service.title.toLowerCase().includes(query) ||
         service.categoryName.toLowerCase().includes(query) ||
-        service.summary.toLowerCase().includes(query) ||
-        service.cities.some((city) => city.toLowerCase().includes(query));
+        service.description.toLowerCase().includes(query) ||
+        service.city.toLowerCase().includes(query);
       return matchesCategory && matchesCity && matchesQuery;
     });
-  }, [activeCategory, searchTerm, selectedCity]);
+  }, [activeCategory, catalogServices, searchTerm, selectedCity]);
+
+  const catalogCities = useMemo(
+    () => [...new Set(catalogServices.map((service) => service.city).filter(Boolean))].sort(),
+    [catalogServices]
+  );
 
   const hasActiveFilter = Boolean(searchTerm.trim() || selectedCity || activeCategory !== 'all');
 
@@ -117,22 +151,6 @@ export default function HomePage() {
     setSearchTerm('');
     setSelectedCity('');
     setActiveCategory('all');
-  };
-
-  const handleServiceSelect = (service) => {
-    showToast({
-      title: `${service.title} · PKR ${service.pricePKR.toLocaleString('en-PK')}`,
-      description: `Sample offer in ${service.cities.join(', ')} from ${service.providerName}. This preview is local and does not create a booking.`,
-      variant: 'info',
-    });
-  };
-
-  const handleProviderSelect = (provider) => {
-    showToast({
-      title: `${provider.name} · ${provider.city}`,
-      description: `${provider.specialty} · ${provider.verificationBadge}. Sample professional profile.`,
-      variant: 'success',
-    });
   };
 
   return (
@@ -209,7 +227,16 @@ export default function HomePage() {
 
             <div className="mt-4 grid grid-cols-3 gap-2.5 sm:absolute sm:-left-10 sm:top-10 sm:mt-0 sm:block sm:w-52 sm:space-y-3">
               {[
-                { icon: ShieldCheck, title: 'CNIC verified', detail: 'Identity reviewed' },
+                {
+                  icon: ShieldCheck,
+                  title: 'CNIC verification',
+                  detail:
+                    verifiedProviderCount === null
+                      ? 'Verification status unavailable'
+                      : verifiedProviderCount > 0
+                        ? `${verifiedProviderCount} provider${verifiedProviderCount === 1 ? '' : 's'} verified`
+                        : 'No confirmed providers',
+                },
                 { icon: Banknote, title: 'Upfront rates', detail: 'Know the PKR price' },
                 { icon: Zap, title: 'Same-day slots', detail: 'When available' },
               ].map(({ icon: Icon, title, detail }, index) => (
@@ -244,9 +271,9 @@ export default function HomePage() {
 
       <section aria-label="Cities served" className="border-y border-white/[0.07] bg-white/[0.02] py-6">
         <div className={`${CONTAINER} flex flex-col gap-4 lg:flex-row lg:items-center`}>
-          <p className="shrink-0 text-xs font-medium text-slate-500">A familiar hand, across Pakistan</p>
+          <p className="shrink-0 text-xs font-medium text-slate-500">Service locations currently listed</p>
           <div className="flex flex-wrap gap-2">
-            {PAKISTANI_CITIES.map((city) => (
+            {catalogCities.length > 0 ? catalogCities.map((city) => (
               <button
                 key={city}
                 type="button"
@@ -262,7 +289,7 @@ export default function HomePage() {
               >
                 {city}
               </button>
-            ))}
+            )) : <span className="text-xs text-slate-500">No service locations listed yet.</span>}
           </div>
         </div>
       </section>
@@ -273,10 +300,10 @@ export default function HomePage() {
             <div className="max-w-2xl space-y-3">
               <p className={EYEBROW}>A good place to start</p>
               <h2 className={SECTION_TITLE}>What does your home need today?</h2>
-              <p className={SECTION_COPY}>Explore sample services by trade, city or keyword. The preview uses local data only.</p>
+              <p className={SECTION_COPY}>Search live services and active categories from verified providers.</p>
             </div>
             <p className="text-xs text-slate-500" aria-live="polite">
-              {filteredServices.length} of {FEATURED_SERVICES.length} sample packages match
+              {filteredServices.length} {filteredServices.length === 1 ? 'service' : 'services'} match
             </p>
           </div>
 
@@ -304,7 +331,7 @@ export default function HomePage() {
                 className="min-h-12 w-full appearance-none rounded-2xl bg-transparent pl-11 pr-3 text-sm text-slate-200 outline-none focus:bg-white/[0.035]"
               >
                 <option className="bg-[#0B120F]" value="">All cities</option>
-                {PAKISTANI_CITIES.map((city) => <option className="bg-[#0B120F]" key={city} value={city}>{city}</option>)}
+                {catalogCities.map((city) => <option className="bg-[#0B120F]" key={city} value={city}>{city}</option>)}
               </select>
             </label>
             <label className="flex min-w-0 items-center border-t border-white/[0.07] sm:border-t-0 lg:border-l lg:pl-2">
@@ -315,7 +342,7 @@ export default function HomePage() {
                 className="min-h-12 w-full rounded-2xl bg-transparent px-3 text-sm text-slate-200 outline-none focus:bg-white/[0.035]"
               >
                 <option className="bg-[#0B120F]" value="all">All services</option>
-                {SERVICE_CATEGORIES.map((category) => <option className="bg-[#0B120F]" key={category.id} value={category.id}>{category.name}</option>)}
+                {catalogCategories.map((category) => <option className="bg-[#0B120F]" key={category.categoryId} value={category.categoryId}>{category.name}</option>)}
               </select>
             </label>
             <button type="submit" className="inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-emerald-400 px-5 text-sm font-bold text-[#04120B] transition hover:bg-emerald-300">
@@ -325,23 +352,20 @@ export default function HomePage() {
 
           <div className="flex flex-wrap items-center gap-2 text-xs">
             <span className="mr-1 text-slate-500">Popular:</span>
-            {['AC & Cooling', 'Electrical', 'Plumbing', 'Home Cleaning'].map((label) => {
-              const category = SERVICE_CATEGORIES.find((item) => item.name === label);
-              return (
+            {catalogCategories.slice(0, 4).map((category) => (
                 <button
-                  key={label}
+                  key={category.categoryId}
                   type="button"
-                  onClick={() => setActiveCategory(category.id)}
+                  onClick={() => setActiveCategory(category.categoryId)}
                   className={`rounded-full border px-3 py-1.5 transition ${
-                    activeCategory === category.id
+                    activeCategory === category.categoryId
                       ? 'border-emerald-300/25 bg-emerald-300/10 text-emerald-200'
                       : 'border-white/[0.08] text-slate-400 hover:border-white/20 hover:text-white'
                   }`}
                 >
-                  {label}
+                  {category.name}
                 </button>
-              );
-            })}
+            ))}
             {hasActiveFilter && (
               <button type="button" onClick={resetFilters} className="ml-auto inline-flex items-center gap-1.5 text-slate-400 transition hover:text-white">
                 <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" /> Clear filters
@@ -360,19 +384,18 @@ export default function HomePage() {
               <p className={EYEBROW}>Home services, thoughtfully arranged</p>
               <h2 className={SECTION_TITLE}>The right kind of help, for every corner of home.</h2>
             </div>
-            <button type="button" onClick={() => scrollToSection('featured-services')} className="inline-flex items-center gap-2 text-sm font-semibold text-emerald-300 transition hover:text-emerald-200">
-              Explore packages <ArrowRight className="h-4 w-4" aria-hidden="true" />
-            </button>
+            <Link to="/services" className="inline-flex items-center gap-2 text-sm font-semibold text-emerald-300 transition hover:text-emerald-200">
+              Explore services <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </Link>
           </div>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {SERVICE_CATEGORIES.map((category, index) => {
-              const Icon = CATEGORY_ICONS[category.iconName] || ShieldCheck;
-              const isSelected = activeCategory === category.id;
+            {catalogCategories.length > 0 ? catalogCategories.map((category, index) => {
+              const isSelected = activeCategory === category.categoryId;
               return (
                 <motion.button
-                  key={category.id}
+                  key={category.categoryId}
                   type="button"
-                  onClick={() => handleCategorySelect(category.id)}
+                  onClick={() => handleCategorySelect(category.categoryId)}
                   initial={shouldReduceMotion ? false : { opacity: 0, y: 12 }}
                   whileInView={{ opacity: 1, y: 0 }}
                   viewport={{ once: true, amount: 0.15 }}
@@ -383,15 +406,21 @@ export default function HomePage() {
                 >
                   <div className="mb-5 flex items-center justify-between">
                     <span className="flex h-11 w-11 items-center justify-center rounded-2xl border border-emerald-300/15 bg-emerald-300/[0.07] text-emerald-300 transition group-hover:bg-emerald-300 group-hover:text-[#04120B]">
-                      <Icon className="h-5 w-5" aria-hidden="true" />
+                      {category.imageUrl
+                        ? <img src={category.imageUrl} alt="" className="h-11 w-11 rounded-2xl object-cover" />
+                        : <Wrench className="h-5 w-5" aria-hidden="true" />}
                     </span>
-                    <span className="text-[10px] text-slate-500">{category.serviceCountLabel}</span>
+                    <span className="text-[10px] text-slate-500">Active</span>
                   </div>
                   <h3 className="text-base font-semibold text-white">{category.name}</h3>
-                  <p className="mt-2 text-xs leading-5 text-slate-400">{category.shortDesc}</p>
+                  <p className="mt-2 text-xs leading-5 text-slate-400">{category.description || 'Browse services in this category.'}</p>
                 </motion.button>
               );
-            })}
+            }) : (
+              <p className="rounded-2xl border border-dashed border-white/10 p-6 text-sm text-slate-400 sm:col-span-2 lg:col-span-4">
+                No active service categories are available yet.
+              </p>
+            )}
           </div>
         </div>
       </section>
@@ -400,13 +429,16 @@ export default function HomePage() {
         <div className={`${CONTAINER} space-y-8`}>
           <div className="flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
             <div className="max-w-2xl space-y-3">
-              <p className={EYEBROW}>Featured services · Sample PKR rates</p>
+              <p className={EYEBROW}>Available services · Live PKR rates</p>
               <h2 className={SECTION_TITLE}>Clear pricing feels like a better start.</h2>
-              <p className={SECTION_COPY}>Indicative service packages, shown in Pakistani Rupees. Parts or additional work are discussed before proceeding.</p>
+              <p className={SECTION_COPY}>Browse active listings from verified providers. Pricing details are provided by each service professional.</p>
             </div>
+            <Link to="/services" className="inline-flex items-center gap-2 text-sm font-semibold text-emerald-300 transition hover:text-emerald-200">
+              Browse all services <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </Link>
             {hasActiveFilter && (
               <div className="flex items-center gap-3 text-xs text-slate-400">
-                <span>Showing {filteredServices.length} of {FEATURED_SERVICES.length}</span>
+                <span>Showing {filteredServices.length} of {catalogServices.length}</span>
                 <button type="button" onClick={resetFilters} className="inline-flex items-center gap-1.5 rounded-full border border-white/10 px-3 py-2 font-semibold text-slate-200 transition hover:bg-white/[0.06]">
                   <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" /> Reset
                 </button>
@@ -414,18 +446,22 @@ export default function HomePage() {
             )}
           </div>
 
-          {filteredServices.length > 0 ? (
+          {catalogError ? (
+            <div role="alert" className="rounded-[1.65rem] border border-rose-300/20 bg-rose-300/[0.05] p-8 text-center text-sm text-rose-200">{catalogError}</div>
+          ) : catalogLoading ? (
+            <p className="py-12 text-center text-sm text-slate-400">Loading available services…</p>
+          ) : filteredServices.length > 0 ? (
             <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
-              {filteredServices.map((service, index) => (
-                <ServiceCard key={service.id} service={service} index={index} onSelect={handleServiceSelect} />
+              {filteredServices.map((service) => (
+                <CatalogServiceCard key={service.serviceId} service={service} />
               ))}
             </div>
           ) : (
             <div className="rounded-[1.65rem] border border-white/[0.09] bg-[#0B120F] p-8 text-center sm:p-12">
-              <p className="text-lg font-semibold text-white">No sample packages match those filters yet.</p>
-              <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-slate-400">Try another city or search term to explore the local preview.</p>
+              <p className="text-lg font-semibold text-white">No active services match those filters.</p>
+              <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-slate-400">Try another category or city, or check back when providers add listings.</p>
               <button type="button" onClick={resetFilters} className="mt-5 inline-flex items-center gap-2 rounded-full bg-emerald-400 px-5 py-2.5 text-sm font-bold text-[#04120B]">
-                <RotateCcw className="h-4 w-4" aria-hidden="true" /> Show all packages
+                <RotateCcw className="h-4 w-4" aria-hidden="true" /> Clear filters
               </button>
             </div>
           )}
@@ -435,13 +471,15 @@ export default function HomePage() {
       <section id="verified-providers" className="scroll-mt-24 border-y border-white/[0.06] bg-[#080D0A] py-16 sm:py-20">
         <div className={`${CONTAINER} space-y-8`}>
           <div className="max-w-2xl space-y-3">
-            <p className={EYEBROW}>A face you can feel good about welcoming in</p>
-            <h2 className={SECTION_TITLE}>Meet some of the people behind the good work.</h2>
-            <p className={SECTION_COPY}>Sample profiles showcase experience, areas served and identity verification details.</p>
+            <p className={EYEBROW}>Illustrative demo profiles</p>
+            <h2 className={SECTION_TITLE}>Example professionals — not real providers.</h2>
+            <p className={SECTION_COPY}>
+              These fictional profiles, verification labels, ratings, job counts and prices are examples only. They are not real or verified Sahulat providers.
+            </p>
           </div>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {VERIFIED_PROVIDERS.map((provider, index) => (
-              <ProviderCard key={provider.id} provider={provider} index={index} onSelect={handleProviderSelect} />
+              <ProviderCard key={provider.id} provider={provider} index={index} />
             ))}
           </div>
         </div>

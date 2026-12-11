@@ -3,7 +3,6 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { ChevronDown, LogOut, Menu, User, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
-import { SERVICE_CATEGORIES } from '../data/mockMarketplace.js';
 import BrandMark from './BrandMark.jsx';
 
 const SECTION_LINKS = [
@@ -72,9 +71,9 @@ export default function Navbar() {
     }
   };
 
-  const handleCategoryNav = (categoryId) => {
+  const handleBrowseServices = () => {
     closeMenus();
-    navigate(`/?category=${encodeURIComponent(categoryId)}#featured-services`);
+    navigate('/services');
   };
 
   const handleLogout = async () => {
@@ -100,22 +99,21 @@ export default function Navbar() {
       {!compact && (
         <button
           type="button"
-          onClick={() => handleSectionNav('featured-services')}
+          onClick={handleBrowseServices}
           className="col-span-2 flex items-center justify-between rounded-2xl bg-emerald-400/[0.08] px-4 py-3 text-left text-sm font-semibold text-emerald-200 transition hover:bg-emerald-400/[0.14]"
         >
-          Browse all featured services <span aria-hidden="true">→</span>
+          Browse available services <span aria-hidden="true">→</span>
         </button>
       )}
-      {SERVICE_CATEGORIES.map((category) => (
-        <button
-          key={category.id}
-          type="button"
-          onClick={() => handleCategoryNav(category.id)}
-          className={`rounded-2xl px-3 py-2.5 text-left text-xs font-medium text-slate-300 transition hover:bg-white/[0.07] hover:text-white ${compact ? 'min-h-11 border border-white/[0.08]' : ''}`}
+      {compact && (
+        <Link
+          to="/services"
+          onClick={closeMenus}
+          className="col-span-2 rounded-2xl border border-white/[0.08] px-3 py-3 text-sm font-medium text-slate-300"
         >
-          {category.name}
-        </button>
-      ))}
+          Browse available services
+        </Link>
+      )}
     </div>
   );
 
@@ -173,6 +171,36 @@ export default function Navbar() {
                   <User className="h-4 w-4 text-emerald-300" aria-hidden="true" />
                   <span className="truncate">{user?.fullName || 'Account'}</span>
                 </Link>
+                {user?.role === 'admin' && (
+                  <Link to="/admin" className={navLinkClass}>
+                    Admin dashboard
+                  </Link>
+                )}
+                {user?.role === 'admin' && (
+                  <Link to="/admin/categories" className={navLinkClass}>
+                    Service categories
+                  </Link>
+                )}
+                {user?.role === 'provider' && (
+                  <Link to="/provider/verification" className={navLinkClass}>
+                    CNIC verification
+                  </Link>
+                )}
+                {user?.role === 'provider' && (
+                  <Link to="/provider/services" className={navLinkClass}>
+                    Your services
+                  </Link>
+                )}
+                {['customer', 'provider'].includes(user?.role) && (
+                  <Link to="/bookings" className={navLinkClass}>
+                    {user.role === 'provider' ? 'Booking requests' : 'My bookings'}
+                  </Link>
+                )}
+                {user?.role === 'provider' && (
+                  <Link to="/provider/availability" className={navLinkClass}>
+                    Availability (PKT)
+                  </Link>
+                )}
                 <button type="button" onClick={handleLogout} disabled={loggingOut} className="rounded-full border border-white/10 px-4 py-2 text-xs font-semibold text-slate-300 transition hover:border-rose-300/30 hover:text-white disabled:opacity-60">
                   {loggingOut ? 'Signing out…' : 'Log out'}
                 </button>
@@ -247,6 +275,36 @@ export default function Navbar() {
                     <Link to="/account" onClick={closeMenus} className="flex min-h-11 items-center gap-2 rounded-2xl bg-white/[0.05] px-3 text-sm font-medium text-slate-100">
                       <User className="h-4 w-4 text-emerald-300" aria-hidden="true" /> {user?.fullName || 'Account'}
                     </Link>
+                    {user?.role === 'admin' && (
+                      <Link to="/admin" onClick={closeMenus} className="flex min-h-11 items-center rounded-2xl px-3 text-sm font-semibold text-emerald-200 transition hover:bg-white/[0.06]">
+                        Admin dashboard
+                      </Link>
+                    )}
+                    {user?.role === 'admin' && (
+                      <Link to="/admin/categories" onClick={closeMenus} className="flex min-h-11 items-center rounded-2xl px-3 text-sm font-semibold text-emerald-200 transition hover:bg-white/[0.06]">
+                        Service categories
+                      </Link>
+                    )}
+                    {user?.role === 'provider' && (
+                      <Link to="/provider/verification" onClick={closeMenus} className="flex min-h-11 items-center rounded-2xl px-3 text-sm font-semibold text-emerald-200 transition hover:bg-white/[0.06]">
+                        CNIC verification
+                      </Link>
+                    )}
+                    {user?.role === 'provider' && (
+                      <Link to="/provider/services" onClick={closeMenus} className="flex min-h-11 items-center rounded-2xl px-3 text-sm font-semibold text-emerald-200 transition hover:bg-white/[0.06]">
+                        Your services
+                      </Link>
+                    )}
+                    {['customer', 'provider'].includes(user?.role) && (
+                      <Link to="/bookings" onClick={closeMenus} className="flex min-h-11 items-center rounded-2xl px-3 text-sm font-semibold text-emerald-200 transition hover:bg-white/[0.06]">
+                        {user.role === 'provider' ? 'Booking requests' : 'My bookings'}
+                      </Link>
+                    )}
+                    {user?.role === 'provider' && (
+                      <Link to="/provider/availability" onClick={closeMenus} className="flex min-h-11 items-center rounded-2xl px-3 text-sm font-semibold text-emerald-200 transition hover:bg-white/[0.06]">
+                        Availability (PKT)
+                      </Link>
+                    )}
                     <button type="button" onClick={handleLogout} disabled={loggingOut} className="flex min-h-11 items-center justify-center gap-2 rounded-2xl border border-white/10 text-sm font-semibold text-slate-200 disabled:opacity-60">
                       <LogOut className="h-4 w-4" aria-hidden="true" /> {loggingOut ? 'Signing out…' : 'Log out'}
                     </button>
